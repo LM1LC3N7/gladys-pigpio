@@ -56,8 +56,8 @@
   {
     "name": "off: no retry timer",
     "file": "src/app.js",
-    "from": "          if (this.owed.get(key) === entry && !entry.holdUntil) this.sendOwed(entry);",
-    "to": ""
+    "from": "          if (this.owed.get(key) === entry && !entry.holdUntil) this.sendOwed(entry);\n        }, wait);\n        this.logger.warn(",
+    "to": "        }, wait);\n        this.logger.warn("
   },
   {
     "name": "on: waits no off being sent",
@@ -112,5 +112,155 @@
     "file": "src/app.js",
     "from": "    this.lastStatus = undefined;\n    if (before)",
     "to": "    if (before)"
+  },
+  {
+    "name": "r1 R1a guard: role not checked again",
+    "file": "src/app.js",
+    "from": "        now?.kind !== out.kind ||\n",
+    "to": ""
+  },
+  {
+    "name": "r1 R1b guard: active low not checked again",
+    "file": "src/app.js",
+    "from": "        now?.kind !== out.kind ||\n        now.activeLow !== out.activeLow",
+    "to": "        now?.kind !== out.kind"
+  },
+  {
+    "name": "r1 R2 guard: address not checked again",
+    "file": "src/app.js",
+    "from": "        this.config.host?.key !== host.key ||\n",
+    "to": ""
+  },
+  {
+    "name": "r1 R3 guard: deadline ignored",
+    "file": "src/app.js",
+    "from": "if (this.mono() >= deadline - 200) notSent(T.noTime);",
+    "to": ""
+  },
+  {
+    "name": "r1 R4 guard: stopping ignored",
+    "file": "src/app.js",
+    "from": "if (this.stopping || this.stopped) notSent(T.stopping);",
+    "to": "if (this.stopped) notSent(T.stopping);"
+  },
+  {
+    "name": "r1 R22 stop: stopping flag not set",
+    "file": "src/app.js",
+    "from": "    if (this.stopped) return;\n    this.stopping = true;\n",
+    "to": "    if (this.stopped) return;\n"
+  },
+  {
+    "name": "r1 R13 off: held pulse entry not released",
+    "file": "src/app.js",
+    "from": "      entry.level = level;\n      entry.holdUntil = 0;\n",
+    "to": "      entry.level = level;\n"
+  },
+  {
+    "name": "r1 R18 off: stillOwed not checked",
+    "file": "src/app.js",
+    "from": "      if (this.owed.get(key) !== entry) throw new LinkError('notSent', { reason: 'superseded' });\n",
+    "to": ""
+  },
+  {
+    "name": "r1 R17 reading: owed offs not sent",
+    "file": "src/app.js",
+    "from": "          this.sendOwed(entry);\n        }\n      }\n    }\n  }",
+    "to": "        }\n      }\n    }\n  }"
+  },
+  {
+    "name": "r1 R15 echo: cmd not checked",
+    "file": "src/protocol.js",
+    "from": "  if (buffer.readUInt32LE(0) !== u32(cmd)) return undefined;\n",
+    "to": ""
+  },
+  {
+    "name": "r1 R7 off: role not checked",
+    "file": "src/app.js",
+    "from": "if (!out || out.kind !== role) refuse(T.notListed);",
+    "to": "if (!out) refuse(T.notListed);"
+  },
+  {
+    "name": "r1 R9 pulse: own off no longer owed ignored",
+    "file": "src/app.js",
+    "from": "if (pulseEntry && this.owed.get(key) !== pulseEntry) notSent(T.cancelledByOff);",
+    "to": ""
+  },
+  {
+    "name": "r1 R14 link: size of an answer not checked",
+    "file": "src/link.js",
+    "from": "if (!waiter || this.buffer.length + chunk.length > LIMITS.answerBytes) {",
+    "to": "if (!waiter) {"
+  },
+  {
+    "name": "r1 R25 stop: owed offs not written in /data",
+    "file": "src/app.js",
+    "from": "    // What is still owed stays in /data for the next start.\n    await this.persistWithin(this.timings.storeTimeout);",
+    "to": ""
+  },
+  {
+    "name": "r1 B1 off: params only without configuration",
+    "file": "src/app.js",
+    "from": "      const usable = this.config?.host && !this.config.problem;",
+    "to": "      const usable = this.config;"
+  },
+  {
+    "name": "r1 I1 off: params outputs ignored",
+    "file": "src/app.js",
+    "from": "if (params.outputs && params.outputs.get(target.gpio) !== role) refuse(T.notListed);",
+    "to": ""
+  },
+  {
+    "name": "r1 I1 start: owed offs not reconciled",
+    "file": "src/app.js",
+    "from": "for (const entry of [...this.owed.values()]) this.reconcile(entry);",
+    "to": ""
+  },
+  {
+    "name": "r1 I1 resend: owed off not reconciled",
+    "file": "src/app.js",
+    "from": "if (!this.reconcile(entry)) return Promise.resolve('dropped');",
+    "to": ""
+  },
+  {
+    "name": "r1 I1 reconcile: off level not recomputed",
+    "file": "src/app.js",
+    "from": "    if (out && entry.level !== level) {",
+    "to": "    if (false) {"
+  },
+  {
+    "name": "r1 I2 off: no follow-up after an on never answered",
+    "file": "src/app.js",
+    "from": "if (answered !== true) entry.followUps = [...this.timings.offFollowUps];",
+    "to": ""
+  },
+  {
+    "name": "r1 I2 follow-up: never written again",
+    "file": "src/app.js",
+    "from": "if (level === entry.level) return 'confirmed';",
+    "to": "return 'confirmed';"
+  },
+  {
+    "name": "r1 I2 on never answered: FIN instead of RST",
+    "file": "src/app.js",
+    "from": "if (job.sent && !replied) link.reset();",
+    "to": ""
+  },
+  {
+    "name": "r1 m1 pulse refused: off taken over removed",
+    "file": "src/app.js",
+    "from": "        pulseEntry.holdUntil === Infinity &&\n",
+    "to": ""
+  },
+  {
+    "name": "r1 m2 on: ALT mode ignored",
+    "file": "src/app.js",
+    "from": "if (mode > MODE.OUTPUT) notSent(T.systemPin);",
+    "to": ""
+  },
+  {
+    "name": "r1 I2 follow-up timer: never read again",
+    "file": "src/app.js",
+    "from": "          if (this.owed.get(key) === entry && !entry.holdUntil) this.sendOwed(entry);\n          }, wait);\n",
+    "to": "          }, wait);\n"
   }
 ]

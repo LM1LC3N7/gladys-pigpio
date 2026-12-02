@@ -108,6 +108,10 @@ export const T = {
     'Identité du Raspberry Pi non confirmée (relancez une Découverte) : rien envoyé.',
     'Raspberry Pi identity not confirmed (run a Discovery again): nothing sent.',
   ),
+  systemPin: t(
+    'Broche utilisée par une fonction du système (UART, I2C, SPI…) : rien envoyé.',
+    'GPIO used by a function of the system (UART, I2C, SPI...): nothing sent.',
+  ),
   alreadyActive: t(
     'La sortie est déjà active : impulsion refusée, rien envoyé.',
     'The output is already active: pulse refused, nothing sent.',

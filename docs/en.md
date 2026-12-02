@@ -23,18 +23,25 @@ with a real device**: it was written from the official pigpio documentation and 
   never exposed to the Internet, and limit it to the address of Gladys (pigpiod option `-n <address>`). The
   pigpiod option `-x` also limits the GPIO that may be changed.
 - A GPIO you never listed is never written, not even to turn it off. An off still owed from before (a pulse cut
-  by a restart) goes out even if you removed that GPIO from the lists since.
+  by a restart) goes out even if you removed that GPIO from the lists since. It follows the configuration as it
+  is now: a GPIO now listed as an input is no longer written (that off is dropped), an output gets the off level
+  of its current "active low" setting. At start, before the configuration is read, it goes as it was kept.
 - **Outputs are off by default**: while "Allow the outputs" is unchecked, turning on, PWM and pulses are refused
   and nothing is sent. The option is read again right before sending.
 - Before every "on", the integration reads the hardware revision of the Pi again on the same connection: if
-  another Raspberry Pi answers at the address, nothing is sent.
+  another Raspberry Pi answers at the address, nothing is sent. It also reads the mode of the GPIO: an "on" is
+  never sent to a GPIO held by a function of the system (UART 14/15, I2C 2/3, SPI 7 to 11: ALT mode).
 - **Off** (switch to 0, PWM to 0, "off" button, end of a pulse) depends neither on the option, nor on the
   identity, nor on a reading, nor even on the configuration (the address and the active-low outputs are also kept
-  in the device). It is refused only when the GPIO is no longer listed with that role, when the device is
-  unknown or when the value is invalid. It goes on its own connection, is read back, tried again within 250 ms,
+  in the device, used while the saved address is empty or invalid). It is refused only when the GPIO is no
+  longer listed with that role (in the configuration, else in the device), when the device is unknown or when the
+  value is invalid. It goes on its own connection, is read back, tried again within 250 ms,
   then kept (in memory and in `/data`) and sent again (1 s, 2 s, 5 s, 10 s, 30 s, then every minute) until the
   read back confirms it, as well as at every reading and at every start, before the configuration is even read.
-  A newer "on" of the same GPIO, once sent, replaces it.
+  A newer "on" of the same GPIO, once sent, replaces it. When an "on" that left just before got no answer, its
+  connection is cut at once (reset) and the confirmed off is read again 5 s, 20 s then 60 s later, and written
+  again if the output came back on. An off owed to an old address (changed since) is still sent every minute
+  until confirmed, and counted in the status.
 - A pulse writes its off in `/data` before leaving: if it could not be written, nothing is sent. A restart during
   a pulse sends the off at the next start. A pulse is refused when the output is already active or when an off of
   that GPIO is still waiting for its confirmation.

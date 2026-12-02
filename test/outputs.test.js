@@ -30,14 +30,14 @@ test('outputs off by default: "on" refused, nothing sent; off still goes', async
   assert.deepEqual(s.fake.writes, [{ cmd: 'WRITE', gpio: 22, value: 0 }]);
 });
 
-test('switch on: identity read first, written, read back', async (t) => {
+test('switch on: identity and mode read first, written, read back', async (t) => {
   const s = await ready(t);
   const ack = await press(s.gladys, s.fake.host, 'switch-22', 1);
   assert.equal(ack.success, true, ack.error);
   assert.match(ack.data, /activée \(relue\)/);
   assert.equal(s.fake.levels.get(22), 1);
-  const cmds = s.fake.requests.slice(-3).map((r) => r.cmd);
-  assert.deepEqual(cmds, [CMD.HWVER, CMD.WRITE, CMD.READ]);
+  const cmds = s.fake.requests.slice(-4).map((r) => r.cmd);
+  assert.deepEqual(cmds, [CMD.HWVER, CMD.MODEG, CMD.WRITE, CMD.READ]);
 });
 
 test('read back not matching: "not applied yet", never success text', async (t) => {

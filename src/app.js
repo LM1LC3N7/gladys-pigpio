@@ -36,7 +36,7 @@ import { RateLimiter } from './events.js';
 import { T, join, pick } from './i18n.js';
 import { Link, LinkError } from './link.js';
 import { Notifier } from './notifier.js';
-import { CMD, ERRORS, bit, isLevelReport, isPi5, maskOf, revisionText } from './protocol.js';
+import { CMD, ERRORS, MODE, bit, isLevelReport, isPi5, maskOf, revisionText } from './protocol.js';
 import { FileStore, offKey } from './store.js';
 
 export class CommandError extends Error {
@@ -219,6 +219,8 @@ export class PigpioApp {
     } else {
       entry.level = level;
       entry.holdUntil = 0;
+      // A follow-up read becomes an off written again.
+      entry.check = false;
     }
     this.persist();
     this.refreshStatus();
@@ -235,12 +237,14 @@ export class PigpioApp {
     this.timers.clearTimeout(timer);
     if (outcome === 'confirmed') return T.offDone;
     if (outcome === 'notSent') return T.offNotSent;
+    if (outcome === 'dropped') return T.notListed;
     return T.offSent;
   }
 
   /** Sends an owed off (joins the attempt under way). -> 'confirmed' | 'sent' | 'notSent'. */
   sendOwed(entry) {
     if (entry.sending) return entry.sending;
+    if (!this.reconcile(entry)) return Promise.resolve('dropped');
     const key = offKey(entry.host.key, entry.gpio);
     this.timers.clearTimeout(entry.timer);
     entry.sending = (async () => {
@@ -261,7 +265,20 @@ export class PigpioApp {
     })().then((outcome) => {
       entry.sending = undefined;
       if (this.owed.get(key) !== entry) return outcome;
-      if (outcome === 'confirmed') {
+      if (outcome === 'confirmed' && entry.followUps?.length) {
+        // An "on" that never answered may still land: read again later, written again if contradicted.
+        const wait = entry.followUps.shift();
+        entry.check = true;
+        entry.attempt = 0;
+        if (!this.stopped) {
+          entry.timer = this.timers.setTimeout(() => {
+            if (this.owed.get(key) === entry && !entry.holdUntil) this.sendOwed(entry);
+          }, wait);
+        }
+        this.logger.info(
+          `GPIO ${entry.gpio} of ${entry.host.key}: off confirmed, read again in ${wait} ms (an "on" never answered)`,
+        );
+      } else if (outcome === 'confirmed') {
         this.owed.delete(key);
         this.persist();
         this.logger.info(`GPIO ${entry.gpio} of ${entry.host.key}: off confirmed`);
@@ -282,6 +299,42 @@ export class PigpioApp {
     return entry.sending;
   }
 
+  /**
+   * An off owed to the configured Pi follows the configuration as it is now:
+   * a GPIO now listed as an input is never written (the off is dropped), an
+   * output gets the off level of its "active low" now; a GPIO in no list keeps
+   * its off. The off of a pulse of this process keeps its level (the inverse of
+   * the byte it wrote). -> false when dropped.
+   */
+  reconcile(entry) {
+    const config = this.config;
+    if (!config?.host || config.problem || entry.ownPulse) return true;
+    if (entry.host.key !== config.host.key) return true;
+    const key = offKey(entry.host.key, entry.gpio);
+    if (config.inputs.includes(entry.gpio)) {
+      this.timers.clearTimeout(entry.timer);
+      if (this.owed.get(key) === entry) {
+        this.owed.delete(key);
+        this.persist();
+        this.refreshStatus();
+        this.logger.warn(
+          `GPIO ${entry.gpio} of ${entry.host.key}: now an input, the off owed is dropped (never written)`,
+        );
+      }
+      return false;
+    }
+    const out = config.outputs.get(entry.gpio);
+    const level = out?.activeLow ? 1 : 0;
+    if (out && entry.level !== level) {
+      entry.level = level;
+      this.persist();
+      this.logger.warn(
+        `GPIO ${entry.gpio} of ${entry.host.key}: off level now ${level} (active low changed)`,
+      );
+    }
+    return true;
+  }
+
   /** One connection: WRITE off, again after an "on" in flight, then READ back. */
   async attemptOff(entry) {
     const key = offKey(entry.host.key, entry.gpio);
@@ -293,16 +346,25 @@ export class PigpioApp {
     };
     try {
       await link.open();
+      if (entry.check) {
+        // A follow-up: read first, written again only when contradicted.
+        const level = await link.ask(CMD.READ, entry.gpio);
+        if (level === entry.level) return 'confirmed';
+      }
       const inflight = this.inflight.get(key);
       await link.ask(CMD.WRITE, entry.gpio, entry.level, { beforeSend: stillOwed });
       if (inflight) {
         // An "on" left before this off: its bytes may reach pigpiod later.
         let timer;
-        await Promise.race([
+        const answered = await Promise.race([
           inflight,
-          new Promise((r) => (timer = this.timers.setTimeout(r, this.timings.inflightWait))),
+          new Promise(
+            (r) => (timer = this.timers.setTimeout(() => r(false), this.timings.inflightWait)),
+          ),
         ]);
         this.timers.clearTimeout(timer);
+        // Never answered: it may still land after this off (follow-up reads).
+        if (answered !== true) entry.followUps = [...this.timings.offFollowUps];
         await link.ask(CMD.WRITE, entry.gpio, entry.level, { beforeSend: stillOwed });
       }
       const level = await link.ask(CMD.READ, entry.gpio);
@@ -323,6 +385,8 @@ export class PigpioApp {
     const before = this.config;
     this.run += 1;
     this.config = config;
+    // The offs owed follow the configuration now (an input is never written).
+    for (const entry of [...this.owed.values()]) this.reconcile(entry);
     // Fresh readings only from now on; status and Discovery published again.
     this.published.clear();
     this.lastStatus = undefined;
@@ -661,15 +725,18 @@ export class PigpioApp {
       const role = target.kind === 'release' ? 'pulse' : target.kind;
       let host;
       let activeLow;
-      if (this.config?.host && this.config.host.id === target.hostId) {
+      // A configuration not read, or with no usable address or another problem: the device params.
+      const usable = this.config?.host && !this.config.problem;
+      if (usable && this.config.host.id === target.hostId) {
         const out = this.config.outputs.get(target.gpio);
         if (!out || out.kind !== role) refuse(T.notListed);
         host = this.config.host;
         activeLow = out.activeLow;
-      } else if (!this.config) {
+      } else if (!usable) {
         const params = deviceOutputs(device);
         host = parseHost(params.address);
         if (!host || host.id !== target.hostId) refuse(T.unknownDevice);
+        if (params.outputs && params.outputs.get(target.gpio) !== role) refuse(T.notListed);
         activeLow = params.activeLow.includes(target.gpio);
       } else refuse(T.unknownDevice);
       const text = await this.off(host, target.gpio, activeLow ? 1 : 0, deadline);
@@ -761,6 +828,9 @@ export class PigpioApp {
       await link.open();
       const revision = await link.ask(CMD.HWVER);
       if (this.identityOf(revision) !== 'ok') notSent(T.identityUnknown);
+      // A GPIO held by a function of the system (UART, I2C, SPI: ALT mode) is never switched to output.
+      const mode = await link.ask(CMD.MODEG, gpio);
+      if (mode > MODE.OUTPUT) notSent(T.systemPin);
       let request;
       if (kind === 'switch') request = [CMD.WRITE, gpio, activeLevel];
       if (kind === 'pwm') {
@@ -782,6 +852,7 @@ export class PigpioApp {
           at: this.now(),
           holdUntil: Infinity,
           attempt: 0,
+          ownPulse: true,
         };
         // An off of this GPIO still owed goes first (its own timer): no pulse meanwhile.
         if (this.owed.has(key)) notSent(T.offPending);
@@ -791,6 +862,7 @@ export class PigpioApp {
         request = [CMD.WRITE, gpio, activeLevel];
       }
       const inflight = deferred();
+      let replied = false;
       try {
         await link.ask(request[0], request[1], request[2], {
           beforeSend: () => {
@@ -809,8 +881,14 @@ export class PigpioApp {
           },
         });
         answered = true;
+        replied = true;
+      } catch (err) {
+        if (err?.kind === 'device') replied = true;
+        throw err;
       } finally {
-        inflight.resolve();
+        // Left without an answer: a reset (RST), never a FIN that lets queued bytes reach pigpiod later.
+        if (job.sent && !replied) link.reset();
+        inflight.resolve(replied);
         if (this.inflight.get(key) === inflight.promise) this.inflight.delete(key);
       }
       if (kind === 'pulse') return T.pulseDone(this.config.pulseMs);
@@ -821,7 +899,12 @@ export class PigpioApp {
       const duty = await link.ask(CMD.GDC, gpio);
       return duty === request[2] ? T.pwmDone(value) : T.notApplied;
     } catch (err) {
-      if (!job.sent && pulseEntry && this.owed.get(key) === pulseEntry) {
+      if (
+        !job.sent &&
+        pulseEntry &&
+        pulseEntry.holdUntil === Infinity &&
+        this.owed.get(key) === pulseEntry
+      ) {
         // A pulse whose bytes never left: its off is not owed.
         this.owed.delete(key);
         this.persist();
@@ -894,7 +977,9 @@ export class PigpioApp {
       parts.push(T.connected(key));
       if (this.notifyState === 'down') parts.push(T.notifyDown);
     }
-    if (this.owed.size) parts.push(T.owed(this.owed.size));
+    // Offs confirmed but still read again (an "on" never answered) are not counted.
+    const owed = [...this.owed.values()].filter((e) => !e.check).length;
+    if (owed) parts.push(T.owed(owed));
     if (this.storeState === 'unreadable') parts.push(T.dataUnreadable);
     if (config.invalid) parts.push(T.ignored(config.invalid));
     if (state === undefined) return { connected: false, text: join(parts) };

@@ -38,7 +38,11 @@ const echo = (chunk, res, extra = 0) => {
 
 test('an answer of 17 bytes is cut before it is used', async (t) => {
   const link = await server(t, (socket, chunk) => socket.write(echo(chunk, 1, 1)));
-  await assert.rejects(link.ask(CMD.READ, 17), { kind: 'protocol', sent: true });
+  await assert.rejects(link.ask(CMD.READ, 17), {
+    kind: 'protocol',
+    sent: true,
+    reason: 'oversize',
+  });
 });
 
 test('an answer that is not the echo of the request is refused', async (t) => {

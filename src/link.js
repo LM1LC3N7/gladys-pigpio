@@ -81,7 +81,8 @@ export class Link {
     const waiter = this.waiter;
     if (!waiter || this.buffer.length + chunk.length > LIMITS.answerBytes) {
       // Bytes nobody asked for, or more than one answer: not pigpiod, or lost.
-      this.failure = new LinkError('protocol', { sent: true });
+      const reason = waiter ? 'oversize' : 'unasked';
+      this.failure = new LinkError('protocol', { sent: true, reason });
       this.destroy();
       return;
     }
@@ -150,6 +151,19 @@ export class Link {
 
   destroy() {
     this.socket?.destroy();
+  }
+
+  /** Cuts with a reset (RST): bytes still queued for pigpiod are dropped, never applied later. */
+  reset() {
+    this.failure ??= new LinkError('cut', { sent: true });
+    const socket = this.socket;
+    if (!socket || socket.destroyed) return;
+    try {
+      if (typeof socket.resetAndDestroy === 'function') socket.resetAndDestroy();
+      else socket.destroy();
+    } catch {
+      socket.destroy();
+    }
   }
 
   /** Closes and waits (bounded) for the end of the connection. */

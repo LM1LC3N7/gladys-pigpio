@@ -30,13 +30,21 @@
 - Pulse: refused when the output is already active (READ), when an off of that GPIO is owed, or when `/data`
   is unreadable or the off cannot be written in it (awaited, 2 s at most); the pulse timer starts at the first
   byte; the module ends the pulse itself (pigpio TRIG is limited to 100 µs).
-- Off (protective): never refused by the option, the identity, the configuration (device params `address` and
-  `active_low` used before it is read) or a reading; refused only for a GPIO not listed with that role, an
+- Off (protective): never refused by the option, the identity, the configuration (device params `address`,
+  `active_low` and `outputs` used before it is read, or while it has no usable address: review r1, B1) or a
+  reading; refused only for a GPIO not listed with that role, an
   unknown device or an invalid value. WRITE inactive level (it also stops PWM), WRITE again after an "on" that
   was in flight (1.5 s at most), READ back; tried 3 times within 250 ms, then owed in memory always and in
   `/data` when readable, sent again on its own timer (1, 2, 5, 10, 30 s, then every minute, without end), at
   every reading that reached the Pi and at every start (`app.boot()`, before the configuration). Stop: no "on"
   leaves, pulses end at once, offs owed get 2 s (real time), the rest stays in `/data`.
+- Review r1 (2026-12-02): an owed off follows the configuration at every start and before every resend (a GPIO
+  now an input: dropped, never written; an output: off level of its current `active_low`; in no list: kept; a
+  pulse of this process keeps its level; at boot, before the configuration, sent as kept). An "on" left without
+  answer is closed by a reset (RST) and the off it raced is read again 5, 20, 60 s later (written again if
+  contradicted; not counted as unconfirmed). MODEG read before every "on": ALT mode (UART, I2C, SPI) refused.
+  Offs owed to an old address stay sent every minute until confirmed (documented). Guards: scripts/mutants.json
+  (44 mutants, all killed).
 - Publication: only for the created device, only on change, at most every 250 ms per feature (the last level
   always goes), 300 per minute in all; `connected`, a saved configuration and a device created forget the
   published values (fresh readings only). Readings every `poll_interval` (5-3600 s, default 30) from the start

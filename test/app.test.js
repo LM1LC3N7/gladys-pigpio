@@ -31,6 +31,7 @@ test('Discovery: one device, features per role, params; nothing written by a rea
     hw_revision: 'a02082',
     pigpio_version: '79',
     active_low: '',
+    outputs: '18:pwm,22:switch,23:pulse',
   });
   assert.equal(s.fake.writes.length, 0);
   assert.ok(!s.fake.requests.some((r) => [CMD.WRITE, CMD.PWM].includes(r.cmd)));

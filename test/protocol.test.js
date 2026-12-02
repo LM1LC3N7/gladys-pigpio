@@ -33,6 +33,7 @@ test('an answer must echo cmd, p1 and p2; results signed except BR1, HWVER, PIGP
   assert.deepEqual(decodeAnswer(answer(CMD.READ, 17, 0, 1), CMD.READ, 17), { res: 1 });
   assert.deepEqual(decodeAnswer(answer(CMD.WRITE, 17, 1, -41), CMD.WRITE, 17, 1), { res: -41 });
   assert.equal(decodeAnswer(answer(CMD.READ, 18, 0, 1), CMD.READ, 17), undefined);
+  assert.equal(decodeAnswer(answer(CMD.WRITE, 17, 0, 1), CMD.READ, 17), undefined, 'another cmd');
   assert.equal(decodeAnswer(answer(CMD.WRITE, 17, 0, 0), CMD.WRITE, 17, 1), undefined);
   assert.equal(decodeAnswer(answer(CMD.READ, 17, 0, 1).subarray(0, 15), CMD.READ, 17), undefined);
   assert.deepEqual(decodeAnswer(answer(CMD.BR1, 0, 0, 0x80000001, true), CMD.BR1), {

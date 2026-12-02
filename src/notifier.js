@@ -3,7 +3,7 @@
 // answers NOIB with a handle, then sends 12-byte reports (levels of GPIO
 // 0-31 at each change of a GPIO the handle watches, an "alive" report every
 // minute without events). The watched GPIO are set by NB on a command
-// connection (src/pi.js). Silent longer than TIMINGS.notifyIdle, a short or
+// connection (src/app.js). Silent longer than TIMINGS.notifyIdle, a short or
 // wrong answer to NOIB: closed, and the Pi job opens a new one.
 // -----------------------------------------------------------------------------
 

@@ -27,6 +27,7 @@ export const CMD = Object.freeze({
 
 const UNSIGNED = new Set([CMD.BR1, CMD.HWVER, CMD.PIGPV]);
 
+/** MODEG: 0 input, 1 output, 2-7 ALT (a function of the system: UART, I2C, SPI, PCM...). */
 export const MODE = Object.freeze({ INPUT: 0, OUTPUT: 1 });
 
 /** Report flags (cif.html, gpioNotifyOpen): bits 5, 6, 7. */

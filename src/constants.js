@@ -25,8 +25,6 @@ export const PULSE = Object.freeze({ min: 100, max: 10_000, default: 500 });
 export const LIMITS = Object.freeze({
   /** Bytes received for one request (an answer is 16 bytes, no extension used). */
   answerBytes: 16,
-  /** Notification bytes waiting to be read (a report is 12 bytes). */
-  notifyBuffer: 12 * 64,
   /** Commands waiting (offs never counted: never refused). */
   queue: 8,
   /** Offs kept in /data. */
@@ -47,6 +45,8 @@ export const TIMINGS = Object.freeze({
   offRetry: [1000, 2000, 5000, 10_000, 30_000, 60_000],
   /** An "on" written before an off: the off waits its answer this long, then goes again. */
   inflightWait: 1500,
+  /** An "on" that never answered may land after the off: read again then (written again if contradicted). */
+  offFollowUps: [5000, 20_000, 60_000],
   /** Leaving: the offs still due are sent within this (real time). */
   stopWindow: 2000,
   closeWait: 300,

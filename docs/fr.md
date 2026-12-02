@@ -23,18 +23,26 @@ vrai appareil** : elle a été écrite d’après la documentation officielle de
   réseau local, jamais exposé à Internet, et limitez-le à l’adresse de Gladys (option `-n <adresse>` de pigpiod).
   L’option `-x` de pigpiod limite aussi les GPIO modifiables.
 - Une broche que vous n’avez jamais listée n’est jamais écrite, pas même pour l’arrêter. Un arrêt encore dû
-  (une impulsion coupée par un redémarrage) part même si vous avez retiré cette broche des listes depuis.
+  (une impulsion coupée par un redémarrage) part même si vous avez retiré cette broche des listes depuis. Il suit
+  la configuration actuelle : une broche devenue entrée n’est plus écrite (cet arrêt est abandonné), une sortie
+  reçoit le niveau d’arrêt de son réglage « actives à l’état bas » actuel. Au démarrage, avant la lecture de la
+  configuration, il part tel qu’il a été gardé.
 - **Les sorties sont désactivées par défaut** : tant que « Autoriser les sorties » n’est pas cochée, l’allumage,
   le PWM et les impulsions sont refusés et rien n’est envoyé. L’option est relue juste avant l’envoi.
 - Avant chaque allumage, l’intégration relit la révision matérielle du Pi sur la même connexion : si un autre
-  Raspberry Pi répond à l’adresse, rien n’est envoyé.
+  Raspberry Pi répond à l’adresse, rien n’est envoyé. Elle lit aussi le mode de la broche : un allumage n’est
+  jamais envoyé sur une broche tenue par une fonction du système (UART 14/15, I2C 2/3, SPI 7 à 11 : mode ALT).
 - **L’arrêt** (interrupteur à 0, PWM à 0, bouton « arrêt », fin d’impulsion) ne dépend ni de l’option, ni de
   l’identité, ni d’une lecture, ni même de la configuration (l’adresse et les sorties actives à l’état bas sont
-  aussi gardées dans l’appareil). Il est refusé seulement si la broche n’est plus listée avec ce rôle, si
+  aussi gardées dans l’appareil, utilisées tant que l’adresse enregistrée est vide ou invalide). Il est refusé
+  seulement si la broche n’est plus listée avec ce rôle (dans la configuration, ou à défaut dans l’appareil), si
   l’appareil est inconnu ou si la valeur est invalide. Il part sur sa propre connexion, est relu, réessayé dans
   les 250 ms, puis gardé (en mémoire et dans `/data`) et renvoyé (1 s, 2 s, 5 s, 10 s, 30 s, puis chaque minute)
   jusqu’à ce que la relecture le confirme, ainsi qu’à chaque lecture et à chaque démarrage, avant même la lecture
-  de la configuration. Un allumage plus récent de la même broche, une fois envoyé, le remplace.
+  de la configuration. Un allumage plus récent de la même broche, une fois envoyé, le remplace. Si un allumage
+  parti juste avant est resté sans réponse, sa connexion est coupée net et l’arrêt confirmé est relu 5 s, 20 s
+  puis 60 s plus tard, et réécrit si la sortie s’est rallumée. Un arrêt dû à une ancienne adresse (adresse changée
+  depuis) reste renvoyé chaque minute jusqu’à confirmation et compté dans le statut.
 - Une impulsion écrit son arrêt dans `/data` avant de partir : s’il n’a pas pu être écrit, rien n’est envoyé.
   Un redémarrage pendant une impulsion envoie l’arrêt au démarrage suivant. Une impulsion est refusée si la
   sortie est déjà active ou si un arrêt de cette broche attend encore sa confirmation.

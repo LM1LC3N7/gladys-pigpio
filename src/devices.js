@@ -15,8 +15,9 @@
 //     a garage door: never a switch; off by default);
 //   - `release-<g>`: button/push, brings the pulse output off now (never
 //     blocked).
-// Device params `address` and `active_low` let an off go out even before the
-// configuration is read.
+// Device params `address`, `active_low` and `outputs` (`22:switch,23:pulse`)
+// let an off go out even before the configuration is read, or when it has no
+// usable address.
 // -----------------------------------------------------------------------------
 
 import {
@@ -105,13 +106,26 @@ const param = (device, name) => {
 /** The hardware revision a created device was made from, or undefined. */
 export const createdRevision = (device) => param(device, 'hw_revision');
 
-/** The address and the active-low GPIO a created device was made with. */
+/**
+ * The address, the active-low GPIO and the outputs (GPIO -> role, undefined
+ * when the param is absent: the features of the device then say it) a created
+ * device was made with.
+ */
 export function deviceOutputs(device) {
   const activeLow = (param(device, 'active_low') ?? '')
     .split(',')
     .map((s) => (/^\d{1,2}$/.test(s.trim()) ? Number(s.trim()) : undefined))
     .filter((n) => n !== undefined);
-  return { address: param(device, 'address'), activeLow };
+  const text = param(device, 'outputs');
+  let outputs;
+  if (text !== undefined) {
+    outputs = new Map();
+    for (const part of text.split(',')) {
+      const match = /^(\d{1,2}):(switch|pulse|pwm)$/.exec(part.trim());
+      if (match) outputs.set(Number(match[1]), match[2]);
+    }
+  }
+  return { address: param(device, 'address'), activeLow, outputs };
 }
 
 /**
@@ -155,6 +169,13 @@ export function buildDevice(gladys, config, info, existing) {
       { name: 'hw_revision', value: revisionText(info.revision) },
       { name: 'pigpio_version', value: String(info.version ?? '') },
       { name: 'active_low', value: activeLow.join(',') },
+      {
+        name: 'outputs',
+        value: [...config.outputs]
+          .sort((a, b) => a[0] - b[0])
+          .map(([g, out]) => `${g}:${out.kind}`)
+          .join(','),
+      },
     ],
   };
 }
