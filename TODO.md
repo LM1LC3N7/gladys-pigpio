@@ -67,3 +67,7 @@
 - Several Raspberry Pi in one installation.
 - pigpiod glitch filter (FG) or a debounce option for noisy inputs.
 - Mutation check of the guards: `memcap node scripts/mutants.mjs` (scripts/mutants.json).
+
+## Next patch
+
+- Review r3 minors (`_lots/lot26/reviews/pigpio-r3.md`): replace the pattern of mutant #5 (no longer matches the code; the reviewer used two replacement mutants); an off abandoned at boot is not shown in the status (`start()` clears the note, `src/app.js:425`) while the docs say it is.
