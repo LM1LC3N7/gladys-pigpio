@@ -249,3 +249,67 @@ test('an "on" waits for the off of its GPIO being sent: the older off never land
   assert.equal(b.success, true, b.error);
   assert.equal(s.fake.levels.get(22), 1, 'the newer "on" wins');
 });
+
+// Review r2, scenario M: the mode is read before the first WRITE of an owed off.
+async function owedOff(t, gpio, mode, { config } = {}) {
+  const fake = await startFakePigpio({ levels: { [gpio]: 1 } });
+  fake.hook = (cmd) => {
+    if (cmd !== CMD.MODEG) return undefined;
+    return typeof mode === 'function' ? mode() : mode;
+  };
+  const store = new MemoryStore({
+    offs: { [`${fake.host}|${gpio}`]: { host: fake.host, gpio, level: 0, at: 1 } },
+  });
+  const s = await setup(t, { fake, store, config, boot: false, start: false });
+  await within(s.gladys.connect(), 5000, 'connect');
+  await until(() => s.app.config);
+  await s.ready();
+  return s;
+}
+
+test('r2 M: an owed off on a GPIO now in ALT mode (UART 14) is dropped without a WRITE', async (t) => {
+  const s = await owedOff(t, 14, 4);
+  await until(() => s.app.owed.size === 0);
+  assert.equal(s.fake.writes.length, 0);
+  assert.equal(Object.keys(s.store.data.offs).length, 0);
+  await until(() =>
+    /GPIO 14 : arrêt abandonné/.test(s.gladys.fake.connectionStatus?.message?.fr ?? ''),
+  );
+  assert.ok(s.lines.some((l) => /GPIO 14 of .*off dropped/.test(l)));
+  assert.ok(!/non confirmé/.test(s.gladys.fake.connectionStatus?.message?.fr ?? ''));
+});
+
+test('r2 M: an owed off on an input in no output list is dropped without a WRITE', async (t) => {
+  const s = await owedOff(t, 14, 0);
+  await until(() => s.app.owed.size === 0);
+  assert.equal(s.fake.writes.length, 0);
+  assert.equal(Object.keys(s.store.data.offs).length, 0);
+});
+
+test('r2 M: an owed off on a configured output back to input (Pi restarted) is written', async (t) => {
+  const s = await owedOff(t, 22, 0);
+  await until(() => s.app.owed.size === 0);
+  assert.deepEqual(s.fake.writesOf(22), [{ cmd: 'WRITE', gpio: 22, value: 0 }]);
+});
+
+test('r2 M: MODEG failing never blocks an owed off', async (t) => {
+  const s = await owedOff(t, 14, -1);
+  await until(() => s.app.owed.size === 0);
+  assert.deepEqual(s.fake.writesOf(14), [{ cmd: 'WRITE', gpio: 14, value: 0 }]);
+});
+
+test('r2 m1: a pulse during the follow-up readings of an off is refused with its own message', async (t) => {
+  const s = await ready(t);
+  s.app.owed.set(`${s.fake.host}|23`, {
+    host: s.app.config.host,
+    gpio: 23,
+    level: 0,
+    at: 1,
+    holdUntil: 0,
+    attempt: 0,
+    check: true,
+  });
+  const ack = await press(s.gladys, s.fake.host, 'pulse-23', 1);
+  assert.match(ack.error ?? '', /Relecture de suivi/);
+  assert.equal(s.fake.writes.length, 0);
+});

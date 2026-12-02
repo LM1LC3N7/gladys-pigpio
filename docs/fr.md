@@ -26,12 +26,12 @@ vrai appareil** : elle a été écrite d’après la documentation officielle de
   (une impulsion coupée par un redémarrage) part même si vous avez retiré cette broche des listes depuis. Il suit
   la configuration actuelle : une broche devenue entrée n’est plus écrite (cet arrêt est abandonné), une sortie
   reçoit le niveau d’arrêt de son réglage « actives à l’état bas » actuel. Au démarrage, avant la lecture de la
-  configuration, il part tel qu’il a été gardé.
+  configuration, il part tel qu’il a été gardé. Avant d’écrire un arrêt, l’intégration lit le mode de la broche : en mode ALT (UART, I2C, SPI…), l’arrêt est abandonné sans rien écrire (journal et statut le disent, `/data` est mis à jour) ; en mode entrée, il est abandonné sans écrire seulement si la broche n’est plus dans la liste des sorties (une sortie configurée revenue en entrée après un redémarrage du Pi reçoit son niveau d’arrêt) ; si la lecture du mode échoue, l’arrêt est écrit quand même.
 - **Les sorties sont désactivées par défaut** : tant que « Autoriser les sorties » n’est pas cochée, l’allumage,
   le PWM et les impulsions sont refusés et rien n’est envoyé. L’option est relue juste avant l’envoi.
 - Avant chaque allumage, l’intégration relit la révision matérielle du Pi sur la même connexion : si un autre
   Raspberry Pi répond à l’adresse, rien n’est envoyé. Elle lit aussi le mode de la broche : un allumage n’est
-  jamais envoyé sur une broche tenue par une fonction du système (UART 14/15, I2C 2/3, SPI 7 à 11 : mode ALT).
+  jamais envoyé sur une broche tenue par une fonction du système (UART 14/15, I2C 2/3, SPI 7 à 11 quand ces fonctions sont activées sur le Pi : mode ALT).
 - **L’arrêt** (interrupteur à 0, PWM à 0, bouton « arrêt », fin d’impulsion) ne dépend ni de l’option, ni de
   l’identité, ni d’une lecture, ni même de la configuration (l’adresse et les sorties actives à l’état bas sont
   aussi gardées dans l’appareil, utilisées tant que l’adresse enregistrée est vide ou invalide). Il est refusé

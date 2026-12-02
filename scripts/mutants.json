@@ -262,5 +262,35 @@
     "file": "src/app.js",
     "from": "          if (this.owed.get(key) === entry && !entry.holdUntil) this.sendOwed(entry);\n          }, wait);\n",
     "to": "          }, wait);\n"
+  },
+  {
+    "name": "r2 M: ALT mode of an owed off ignored",
+    "file": "src/app.js",
+    "from": "if (mode > MODE.OUTPUT) return this.abandonOff(entry, key, T.altReason);",
+    "to": ""
+  },
+  {
+    "name": "r2 M: input not listed as output ignored",
+    "file": "src/app.js",
+    "from": "if (mode === MODE.INPUT && listed === false) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "r2 M: input always dropped (configured output too)",
+    "file": "src/app.js",
+    "from": "if (mode === MODE.INPUT && listed === false) {",
+    "to": "if (mode === MODE.INPUT) {"
+  },
+  {
+    "name": "r2 M: MODEG failure blocks the off",
+    "file": "src/app.js",
+    "from": ".ask(CMD.MODEG, entry.gpio).catch(() => undefined)",
+    "to": ".ask(CMD.MODEG, entry.gpio)"
+  },
+  {
+    "name": "r2 m1: pulse during follow-up gets the owed-off message",
+    "file": "src/app.js",
+    "from": "owedNow.check ? T.offFollowUp : T.offPending",
+    "to": "T.offPending"
   }
 ]

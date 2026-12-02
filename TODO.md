@@ -44,7 +44,13 @@
   answer is closed by a reset (RST) and the off it raced is read again 5, 20, 60 s later (written again if
   contradicted; not counted as unconfirmed). MODEG read before every "on": ALT mode (UART, I2C, SPI) refused.
   Offs owed to an old address stay sent every minute until confirmed (documented). Guards: scripts/mutants.json
-  (44 mutants, all killed).
+  (49 mutants, all killed).
+- Review r2 (2026-12-02): MODEG is read before the first WRITE of an off. ALT mode (UART, I2C, SPI): off
+  dropped without writing (log, status, /data updated). Input mode: dropped without writing only when the GPIO is
+  not in the outputs of the configuration in force (a configured output back to input after a Pi restart gets
+  its off level: the safe state). MODEG failing: written anyway (an off is never blocked by a failed reading).
+  A pulse during the follow-up readings gets its own refusal text (the status does not count them). Mutants:
+  49, all killed.
 - Publication: only for the created device, only on change, at most every 250 ms per feature (the last level
   always goes), 300 per minute in all; `connected`, a saved configuration and a device created forget the
   published values (fresh readings only). Readings every `poll_interval` (5-3600 s, default 30) from the start

@@ -89,6 +89,8 @@ export class PigpioApp {
     this.pollTimer = undefined;
     this.notifier = undefined;
     this.notifyState = 'off';
+    /** gpio -> text of the last off given up without a WRITE (shown in the status until the next off or start). */
+    this.abandonedNotes = new Map();
     /** Offs owed: key -> { host, gpio, level, at, holdUntil, attempt, timer, sending }. */
     this.owed = new Map();
     this.storeState = 'unknown';
@@ -212,6 +214,7 @@ export class PigpioApp {
       this.timers.clearTimeout(pulse);
       this.pulses.delete(key);
     }
+    this.abandonedNotes.delete(gpio);
     let entry = this.owed.get(key);
     if (!entry) {
       entry = { host, gpio, level, at: this.now(), holdUntil: 0, attempt: 0 };
@@ -238,6 +241,8 @@ export class PigpioApp {
     if (outcome === 'confirmed') return T.offDone;
     if (outcome === 'notSent') return T.offNotSent;
     if (outcome === 'dropped') return T.notListed;
+    if (outcome === 'abandoned')
+      return T.offAbandoned(entry.gpio, entry.abandoned ?? T.inputReason);
     return T.offSent;
   }
 
@@ -258,7 +263,7 @@ export class PigpioApp {
           break;
         }
         if (result === 'sent' || result === 'contradicted') outcome = 'sent';
-        if (result === 'superseded') return result;
+        if (result === 'superseded' || result === 'abandoned') return result;
         if (this.mono() - start >= this.timings.offBudget) break;
       }
       return outcome;
@@ -335,6 +340,29 @@ export class PigpioApp {
     return true;
   }
 
+  /** The configuration of the Pi of this entry, when it is in force (usable, same address). */
+  configInForce(entry) {
+    const config = this.config;
+    if (!config?.host || config.problem || entry.host.key !== config.host.key) return undefined;
+    return config;
+  }
+
+  /** An off given up without a WRITE (the GPIO is no longer a driven output): not owed, /data updated. */
+  abandonOff(entry, key, text) {
+    this.timers.clearTimeout(entry.timer);
+    if (this.owed.get(key) === entry) {
+      this.owed.delete(key);
+      this.persist();
+      this.logger.warn(
+        `GPIO ${entry.gpio} of ${entry.host.key}: ${T.offAbandoned(entry.gpio, text).en}`,
+      );
+      entry.abandoned = text;
+      this.abandonedNotes.set(entry.gpio, text);
+      this.refreshStatus();
+    }
+    return 'abandoned';
+  }
+
   /** One connection: WRITE off, again after an "on" in flight, then READ back. */
   async attemptOff(entry) {
     const key = offKey(entry.host.key, entry.gpio);
@@ -350,6 +378,15 @@ export class PigpioApp {
         // A follow-up: read first, written again only when contradicted.
         const level = await link.ask(CMD.READ, entry.gpio);
         if (level === entry.level) return 'confirmed';
+      }
+      // The mode is read before the first WRITE: a GPIO now held by a function of the system (ALT) is
+      // never switched to output; an input is left alone only when the configuration in force no
+      // longer lists it as an output; a failed reading never blocks the off.
+      const mode = await link.ask(CMD.MODEG, entry.gpio).catch(() => undefined);
+      if (mode > MODE.OUTPUT) return this.abandonOff(entry, key, T.altReason);
+      const listed = this.configInForce(entry)?.outputs.has(entry.gpio);
+      if (mode === MODE.INPUT && listed === false) {
+        return this.abandonOff(entry, key, T.inputReason);
       }
       const inflight = this.inflight.get(key);
       await link.ask(CMD.WRITE, entry.gpio, entry.level, { beforeSend: stillOwed });
@@ -385,6 +422,7 @@ export class PigpioApp {
     const before = this.config;
     this.run += 1;
     this.config = config;
+    this.abandonedNotes.clear();
     // The offs owed follow the configuration now (an input is never written).
     for (const entry of [...this.owed.values()]) this.reconcile(entry);
     // Fresh readings only from now on; status and Discovery published again.
@@ -855,7 +893,8 @@ export class PigpioApp {
           ownPulse: true,
         };
         // An off of this GPIO still owed goes first (its own timer): no pulse meanwhile.
-        if (this.owed.has(key)) notSent(T.offPending);
+        const owedNow = this.owed.get(key);
+        if (owedNow) notSent(owedNow.check ? T.offFollowUp : T.offPending);
         this.owed.set(key, pulseEntry);
         const kept = await this.persistWithin(this.timings.storeTimeout);
         if (!kept) notSent(T.dataNotKept);
@@ -980,6 +1019,7 @@ export class PigpioApp {
     // Offs confirmed but still read again (an "on" never answered) are not counted.
     const owed = [...this.owed.values()].filter((e) => !e.check).length;
     if (owed) parts.push(T.owed(owed));
+    for (const [gpio, text] of this.abandonedNotes) parts.push(T.offAbandoned(gpio, text));
     if (this.storeState === 'unreadable') parts.push(T.dataUnreadable);
     if (config.invalid) parts.push(T.ignored(config.invalid));
     if (state === undefined) return { connected: false, text: join(parts) };

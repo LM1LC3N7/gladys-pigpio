@@ -25,12 +25,12 @@ with a real device**: it was written from the official pigpio documentation and 
 - A GPIO you never listed is never written, not even to turn it off. An off still owed from before (a pulse cut
   by a restart) goes out even if you removed that GPIO from the lists since. It follows the configuration as it
   is now: a GPIO now listed as an input is no longer written (that off is dropped), an output gets the off level
-  of its current "active low" setting. At start, before the configuration is read, it goes as it was kept.
+  of its current "active low" setting. At start, before the configuration is read, it goes as it was kept. Before writing an off, the integration reads the mode of the GPIO: in ALT mode (UART, I2C, SPI...) the off is dropped without writing anything (the log and the status say so, `/data` is updated); in input mode it is dropped without writing only when the GPIO is no longer in the outputs list (a configured output back to input after a Pi restart gets its off level); if the mode reading fails, the off is written anyway.
 - **Outputs are off by default**: while "Allow the outputs" is unchecked, turning on, PWM and pulses are refused
   and nothing is sent. The option is read again right before sending.
 - Before every "on", the integration reads the hardware revision of the Pi again on the same connection: if
   another Raspberry Pi answers at the address, nothing is sent. It also reads the mode of the GPIO: an "on" is
-  never sent to a GPIO held by a function of the system (UART 14/15, I2C 2/3, SPI 7 to 11: ALT mode).
+  never sent to a GPIO held by a function of the system (UART 14/15, I2C 2/3, SPI 7 to 11 when these functions are enabled on the Pi: ALT mode).
 - **Off** (switch to 0, PWM to 0, "off" button, end of a pulse) depends neither on the option, nor on the
   identity, nor on a reading, nor even on the configuration (the address and the active-low outputs are also kept
   in the device, used while the saved address is empty or invalid). It is refused only when the GPIO is no

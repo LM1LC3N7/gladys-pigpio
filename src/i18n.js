@@ -112,6 +112,23 @@ export const T = {
     'Broche utilisée par une fonction du système (UART, I2C, SPI…) : rien envoyé.',
     'GPIO used by a function of the system (UART, I2C, SPI...): nothing sent.',
   ),
+  altReason: t(
+    'broche utilisée par une fonction du système (UART, I2C, SPI…)',
+    'GPIO used by a function of the system (UART, I2C, SPI...)',
+  ),
+  inputReason: t(
+    'broche en entrée, absente de la liste des sorties',
+    'GPIO is an input, not in the outputs list',
+  ),
+  offAbandoned: (gpio, reason) =>
+    t(
+      `GPIO ${gpio} : arrêt abandonné, ${reason.fr}, rien écrit.`,
+      `GPIO ${gpio}: off dropped, ${reason.en}, nothing written.`,
+    ),
+  offFollowUp: t(
+    'Relecture de suivi d’un arrêt en cours sur cette broche : impulsion refusée, rien envoyé.',
+    'A follow-up reading of an off of this GPIO is under way: pulse refused, nothing sent.',
+  ),
   alreadyActive: t(
     'La sortie est déjà active : impulsion refusée, rien envoyé.',
     'The output is already active: pulse refused, nothing sent.',
