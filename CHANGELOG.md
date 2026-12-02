@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-02
+
 ### Added
 
 - GPIO of a Raspberry Pi through the pigpiod socket interface (TCP 8888): inputs
@@ -20,3 +22,6 @@ the notes of the version's GitHub Release.
 - Turning off never refused by the option, read back, sent again until
   confirmed, kept in `/data` across restarts.
 - French and English documentation.
+
+[Unreleased]: https://github.com/LM1LC3N7/gladys-pigpio/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/LM1LC3N7/gladys-pigpio/releases/tag/v0.1.1

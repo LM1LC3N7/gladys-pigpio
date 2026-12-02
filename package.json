@@ -1,6 +1,6 @@
 {
   "name": "gladys-pigpio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Gladys Assistant external integration for the GPIO of a Raspberry Pi through the pigpiod socket interface (inputs as triggers, outputs and PWM off by default). Unofficial, not affiliated with the pigpio project nor Raspberry Pi Ltd.",
   "type": "module",
