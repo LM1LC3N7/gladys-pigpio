@@ -1,177 +1,166 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "pigpio (Raspberry Pi GPIO)",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "GPIO of a Raspberry Pi through pigpiod: inputs as triggers, outputs and PWM.",
+    "fr": "GPIO d’un Raspberry Pi par pigpiod : entrées en déclencheurs, sorties, PWM."
   },
-  "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "version": "0.1.0",
+  "docker_image": "ghcr.io/lm1lc3n7/gladys-pigpio:0.1.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/LM1LC3N7/gladys-pigpio/main/cover.png",
+  "categories": ["protocols", "lighting"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": { "en": "Raspberry Pi with pigpiod", "fr": "Raspberry Pi avec pigpiod" },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "The integration talks to the pigpiod service of a Raspberry Pi on your local network (TCP port 8888), without any account. pigpiod has no password: anyone who reaches its port can drive the GPIO, so keep it on your local network and limit it to the Gladys address (pigpiod option -n). The Raspberry Pi 5 is not supported by pigpio. Give the Pi a fixed address: the address is its identity in Gladys. GPIO are given by their BCM number (2 to 27); a GPIO you do not list is never written.",
+        "fr": "L’intégration parle au service pigpiod d’un Raspberry Pi de votre réseau local (port TCP 8888), sans compte. pigpiod n’a pas de mot de passe : quiconque atteint son port peut piloter les GPIO, gardez-le sur votre réseau local et limitez-le à l’adresse de Gladys (option -n de pigpiod). Le Raspberry Pi 5 n’est pas pris en charge par pigpio. Donnez au Pi une adresse fixe : l’adresse est son identité dans Gladys. Les GPIO se donnent par leur numéro BCM (2 à 27) ; une broche non listée n’est jamais écrite."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://abyz.me.uk/rpi/pigpio/pigpiod.html",
+          "label": { "en": "pigpiod documentation", "fr": "Documentation de pigpiod" }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
+      "key": "host",
+      "type": "string",
+      "label": { "en": "Raspberry Pi address", "fr": "Adresse du Raspberry Pi" },
       "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+        "en": "IP address or host name; add \":port\" only if pigpiod does not listen on 8888.",
+        "fr": "Adresse IP ou nom d’hôte ; ajoutez « :port » seulement si pigpiod n’écoute pas sur 8888."
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "placeholder": { "en": "e.g. 192.168.1.50", "fr": "ex. 192.168.1.50" },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
+      "key": "inputs",
+      "type": "string",
+      "label": { "en": "Inputs (BCM numbers)", "fr": "Entrées (numéros BCM)" },
       "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+        "en": "GPIO read as inputs, separated by commas: their changes reach Gladys at once and can start scenes. They are only read: set their pull-up or pull-down on the Pi (config.txt).",
+        "fr": "GPIO lus comme entrées, séparés par des virgules : leurs changements arrivent aussitôt dans Gladys et peuvent déclencher des scènes. Ils sont seulement lus : réglez leur tirage (pull-up, pull-down) sur le Pi (config.txt)."
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "placeholder": { "en": "e.g. 17, 27", "fr": "ex. 17, 27" },
+      "required": false
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
-    },
-    {
-      "key": "poll_frequency",
+      "key": "poll_interval",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": { "en": "Reading interval (s)", "fr": "Intervalle de lecture (s)" },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Every GPIO is also read at this interval, in seconds (5 to 3600), in case a notification was lost.",
+        "fr": "Chaque GPIO est aussi relu à cet intervalle, en secondes (5 à 3600), au cas où une notification se serait perdue."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
+      "default": 30,
+      "min": 5,
       "max": 3600
+    },
+    {
+      "key": "outputs",
+      "type": "section",
+      "label": { "en": "Outputs", "fr": "Sorties" },
+      "description": {
+        "en": "An output may drive a relay, a pump, a gate. Nothing is ever written to a GPIO you never listed below, and nothing but \"off\" is written while the option \"Allow the outputs\" is unchecked. A gate or a garage door goes in \"Pulse outputs\": a push button, never an on/off switch, so a scene \"turn everything on\" never opens it.",
+        "fr": "Une sortie peut commander un relais, une pompe, un portail. Rien n’est jamais écrit sur une broche que vous n’avez jamais listée ci-dessous, et rien d’autre que « arrêt » tant que l’option « Autoriser les sorties » est décochée. Un portail ou une porte de garage va dans « Sorties à impulsion » : un bouton poussoir, jamais un interrupteur, pour qu’une scène « tout allumer » ne l’ouvre jamais."
+      }
+    },
+    {
+      "key": "allow_outputs",
+      "type": "boolean",
+      "label": { "en": "Allow the outputs", "fr": "Autoriser les sorties" },
+      "description": {
+        "en": "Unchecked: turning on, PWM and pulses are refused; turning off stays possible.",
+        "fr": "Décochée : allumage, PWM et impulsions refusés ; l’arrêt reste possible."
+      },
+      "required": false,
+      "default": false
+    },
+    {
+      "key": "switch_outputs",
+      "type": "string",
+      "label": { "en": "On/off outputs (BCM numbers)", "fr": "Sorties marche/arrêt (numéros BCM)" },
+      "description": {
+        "en": "GPIO shown as switches (a light, a fan). Never a gate: use the pulse outputs.",
+        "fr": "GPIO présentés comme interrupteurs (une lampe, un ventilateur). Jamais un portail : utilisez les sorties à impulsion."
+      },
+      "placeholder": { "en": "e.g. 22", "fr": "ex. 22" },
+      "required": false
+    },
+    {
+      "key": "pulse_outputs",
+      "type": "string",
+      "label": { "en": "Pulse outputs (BCM numbers)", "fr": "Sorties à impulsion (numéros BCM)" },
+      "description": {
+        "en": "GPIO with a \"pulse\" button (active for the pulse length, then off) and an \"off\" button: a gate, a garage door.",
+        "fr": "GPIO avec un bouton « impulsion » (actif pendant la durée d’impulsion, puis arrêté) et un bouton « arrêt » : un portail, une porte de garage."
+      },
+      "placeholder": { "en": "e.g. 23", "fr": "ex. 23" },
+      "required": false
+    },
+    {
+      "key": "pwm_outputs",
+      "type": "string",
+      "label": { "en": "PWM outputs (BCM numbers)", "fr": "Sorties PWM (numéros BCM)" },
+      "description": {
+        "en": "GPIO shown as dimmers, 0 to 100 % duty cycle (pigpiod frequency and range).",
+        "fr": "GPIO présentés comme variateurs, rapport cyclique de 0 à 100 % (fréquence et plage de pigpiod)."
+      },
+      "placeholder": { "en": "e.g. 18", "fr": "ex. 18" },
+      "required": false
+    },
+    {
+      "key": "active_low",
+      "type": "string",
+      "label": { "en": "Active-low outputs", "fr": "Sorties actives à l’état bas" },
+      "description": {
+        "en": "Outputs that are on when the GPIO is low (many relay boards): their off is the high level.",
+        "fr": "Sorties allumées quand le GPIO est bas (beaucoup de cartes relais) : leur arrêt est le niveau haut."
+      },
+      "placeholder": { "en": "e.g. 23", "fr": "ex. 23" },
+      "required": false
+    },
+    {
+      "key": "pulse_ms",
+      "type": "number",
+      "label": { "en": "Pulse length (ms)", "fr": "Durée de l’impulsion (ms)" },
+      "description": {
+        "en": "How long a pulse keeps the output active, in milliseconds (100 to 10000).",
+        "fr": "Durée pendant laquelle une impulsion garde la sortie active, en millisecondes (100 à 10000)."
+      },
+      "required": false,
+      "default": 500,
+      "min": 100,
+      "max": 10000
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": { "en": "Language of the names", "fr": "Langue des noms" },
+      "description": {
+        "en": "Language of the device and feature names shown by Discovery.",
+        "fr": "Langue des noms d’appareils et de fonctions proposés par la Découverte."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
+        { "value": "fr", "label": { "en": "French", "fr": "Français" } },
+        { "value": "en", "label": { "en": "English", "fr": "Anglais" } }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
-    }
-  ],
-  "scene_triggers": [
-    {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
-      "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
-      },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
-        }
-      ],
-      "variables": [
-        {
-          "key": "target",
-          "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
-        }
-      ]
-    }
-  ],
-  "scene_actions": [
-    {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
-      },
-      "timeout_seconds": 15,
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ],
-      "outputs": [
-        {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
-        }
-      ]
-    }
-  ],
-  "widgets": [
-    {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
-      },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "key": "test_connection",
+      "label": { "en": "Test the connection", "fr": "Tester la connexion" },
+      "timeout_seconds": 15
     }
   ]
 }

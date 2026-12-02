@@ -1,67 +1,74 @@
-# Template de démonstration
+# pigpio (GPIO d’un Raspberry Pi)
 
-Ceci est la documentation utilisateur de l'intégration. Gladys ré-héberge ce
-fichier et affiche un lien **Documentation** permanent vers lui dans l'écran
-de configuration (dans la langue de l'utilisateur, avec l'anglais en repli) —
-c'est au moment de configurer que l'utilisateur en a le plus besoin. Gardez
-les courtes indications d'accueil dans les blocs `section` du `config_schema`
-du manifest ; mettez ici le pas-à-pas détaillé (captures d'écran, dépannage…).
+Intégration externe pour Gladys Assistant (5.1.0 ou plus) : les broches GPIO d’un Raspberry Pi de votre réseau
+local, par le service **pigpiod** et son interface socket documentée (port TCP 8888), sans compte.
+**Non officielle, sans lien avec le projet pigpio ni avec Raspberry Pi Ltd. Elle n’a jamais été testée avec un
+vrai appareil** : elle a été écrite d’après la documentation officielle de pigpio et testée sur un faux pigpiod.
 
-## Ce que vous obtenez
+## Ce qu’elle fait
 
-Six appareils de démonstration apparaissent après l'installation : une
-station météo (vraies données Open-Meteo), un interrupteur, une lampe
-variable, une prise connectée avec mesure de puissance, un détecteur de
-mouvement et une caméra.
+- **Entrées** : chaque GPIO listé devient un capteur binaire (1 = niveau haut). Ses changements arrivent aussitôt
+  dans Gladys (notifications de pigpiod) et peuvent déclencher des scènes. Les entrées sont seulement lues :
+  l’intégration n’écrit ni leur mode ni leur tirage.
+- **Sorties marche/arrêt** : interrupteurs (une lampe, un ventilateur).
+- **Sorties PWM** : variateurs de 0 à 100 % (rapport cyclique, à la fréquence et la plage réglées dans pigpiod).
+- **Sorties à impulsion** (portail, porte de garage) : un bouton « impulsion » (sortie active pendant la durée
+  choisie, puis arrêtée par l’intégration), un bouton « arrêt » et l’état de la sortie. Jamais un interrupteur :
+  une scène « tout allumer » ne peut pas les actionner.
+- Tous les GPIO sont aussi relus à l’intervalle choisi (30 s par défaut).
+
+## Sécurité
+
+- pigpiod **n’a pas de mot de passe** : quiconque atteint son port peut piloter les GPIO. Gardez-le sur votre
+  réseau local, jamais exposé à Internet, et limitez-le à l’adresse de Gladys (option `-n <adresse>` de pigpiod).
+  L’option `-x` de pigpiod limite aussi les GPIO modifiables.
+- Une broche que vous n’avez jamais listée n’est jamais écrite, pas même pour l’arrêter. Un arrêt encore dû
+  (une impulsion coupée par un redémarrage) part même si vous avez retiré cette broche des listes depuis.
+- **Les sorties sont désactivées par défaut** : tant que « Autoriser les sorties » n’est pas cochée, l’allumage,
+  le PWM et les impulsions sont refusés et rien n’est envoyé. L’option est relue juste avant l’envoi.
+- Avant chaque allumage, l’intégration relit la révision matérielle du Pi sur la même connexion : si un autre
+  Raspberry Pi répond à l’adresse, rien n’est envoyé.
+- **L’arrêt** (interrupteur à 0, PWM à 0, bouton « arrêt », fin d’impulsion) ne dépend ni de l’option, ni de
+  l’identité, ni d’une lecture, ni même de la configuration (l’adresse et les sorties actives à l’état bas sont
+  aussi gardées dans l’appareil). Il est refusé seulement si la broche n’est plus listée avec ce rôle, si
+  l’appareil est inconnu ou si la valeur est invalide. Il part sur sa propre connexion, est relu, réessayé dans
+  les 250 ms, puis gardé (en mémoire et dans `/data`) et renvoyé (1 s, 2 s, 5 s, 10 s, 30 s, puis chaque minute)
+  jusqu’à ce que la relecture le confirme, ainsi qu’à chaque lecture et à chaque démarrage, avant même la lecture
+  de la configuration. Un allumage plus récent de la même broche, une fois envoyé, le remplace.
+- Une impulsion écrit son arrêt dans `/data` avant de partir : s’il n’a pas pu être écrit, rien n’est envoyé.
+  Un redémarrage pendant une impulsion envoie l’arrêt au démarrage suivant. Une impulsion est refusée si la
+  sortie est déjà active ou si un arrêt de cette broche attend encore sa confirmation.
+- Pendant l’arrêt de l’intégration, chaque impulsion en cours est arrêtée (2 s au plus).
+- Beaucoup de cartes relais sont **actives à l’état bas** : listez ces sorties dans « Sorties actives à l’état
+  bas », leur arrêt sera alors le niveau haut.
+
+## Préparer le Raspberry Pi
+
+1. Installez pigpio et activez le service pigpiod (paquet `pigpio` de Raspberry Pi OS).
+2. Limitez-le à Gladys : par exemple `pigpiod -n 192.168.1.10` (adresse de Gladys) dans la commande du service.
+3. Donnez au Pi une adresse fixe (réservation DHCP) : l’adresse est son identité dans Gladys.
+4. Réglez le tirage des entrées dans `/boot/firmware/config.txt` (par exemple `gpio=17=ip,pu`).
+
+Le **Raspberry Pi 5** n’est pas pris en charge par pigpio.
 
 ## Configuration
 
-1. Ouvrez l'onglet **Configuration** de l'intégration.
-2. Renseignez la **latitude** et la **longitude** que la station météo de
-   démonstration doit observer (Paris par défaut), et choisissez votre unité
-   de température. L'**intervalle de rafraîchissement** règle la fréquence
-   de lecture de la station météo et de la puissance de la prise : toutes
-   les 5 minutes par défaut, toutes les minutes au plus.
-3. Enregistrez : les appareils apparaissent dans l'onglet **Découverte**,
-   prêts à être ajoutés.
+| Champ                                  | Rôle                                                                   |
+| -------------------------------------- | ---------------------------------------------------------------------- |
+| Adresse du Raspberry Pi                | adresse IP ou nom ; `:port` seulement si pigpiod n’écoute pas sur 8888 |
+| Entrées                                | numéros BCM (2 à 27) séparés par des virgules                          |
+| Intervalle de lecture                  | 5 à 3600 s (30 par défaut)                                             |
+| Autoriser les sorties                  | décochée par défaut                                                    |
+| Sorties marche/arrêt, à impulsion, PWM | numéros BCM ; une broche n’a qu’un rôle                                |
+| Sorties actives à l’état bas           | sorties allumées au niveau bas                                         |
+| Durée de l’impulsion                   | 100 à 10000 ms (500 par défaut)                                        |
 
-Le réglage **Préférer la connexion locale** pilote la prise de
-démonstration : elle affiche en badge le canal réellement utilisé (local ou
-cloud), avec un point orange quand elle fonctionne en mode dégradé (local
-refusé, bascule cloud).
+Enregistrez, lancez une **Découverte** et ajoutez l’appareil. Le bouton « Tester la connexion » relit le Pi
+(au plus une fois toutes les 5 s). Après un changement des listes de broches, relancez une Découverte et
+enregistrez de nouveau l’appareil.
 
-## Actions
+## Limites
 
-- **Tester le fournisseur météo** — effectue une requête en direct vers
-  Open-Meteo et affiche la température et l'humidité actuelles sous le
-  bouton.
-- **Identifier un appareil** — choisissez un de vos appareils dans la liste
-  et il se signale (la lampe de démonstration « clignote » dans les logs).
-
-## Scènes
-
-L'intégration ajoute ses propres cartes à l'éditeur de scènes (Gladys 5.1
-ou plus récent), dans la catégorie **Intégrations** :
-
-- **Mouvement détecté** (déclencheur) — lance la scène quand un détecteur
-  de démonstration voit bouger quelque chose. Choisissez éventuellement le
-  détecteur et ce qui a bougé (personne, animal) ; laissés vides, toute
-  détection correspond. Les actions suivantes peuvent lire ce qui a bougé
-  avec `{{triggerEvent.data.target}}`.
-- **Identifier un appareil** (action) — fait se signaler l'appareil choisi.
-  Elle indique si l'appareil a pu se signaler, pour que les actions
-  suivantes puissent en dépendre.
-
-## Tableau de bord
-
-Ajoutez le widget **État de la démo** à un tableau de bord : il affiche en
-direct la température de la station météo et la puissance de la prise du
-bureau, la connexion utilisée par la prise (en orange si dégradée) et la
-position observée. Son bouton **Identifier la lampe** fait se signaler la
-lampe de démonstration.
-
-## Dépannage
-
-L'intégration journalise tout ce qu'elle fait : consultez les logs de
-l'intégration depuis l'interface Gladys (ou `docker logs` sur l'hôte) avec
-`LOG_LEVEL=debug` pour le détail complet.
+- Un seul Raspberry Pi par installation de l’intégration.
+- Notifications seulement pour les GPIO 0 à 31 (tous ceux du connecteur) ; un capteur qui rebondit est publié au
+  plus toutes les 250 ms par broche, son dernier niveau toujours compris.

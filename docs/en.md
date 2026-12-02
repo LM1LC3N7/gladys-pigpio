@@ -1,61 +1,73 @@
-# Demo Devices Template
+# pigpio (Raspberry Pi GPIO)
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+External integration for Gladys Assistant (5.1.0 or later): the GPIO pins of a Raspberry Pi on your local
+network, through the **pigpiod** service and its documented socket interface (TCP port 8888), without any
+account. **Unofficial, not affiliated with the pigpio project nor with Raspberry Pi Ltd. It was never tested
+with a real device**: it was written from the official pigpio documentation and tested against a fake pigpiod.
 
-## What you get
+## What it does
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+- **Inputs**: each listed GPIO becomes a binary sensor (1 = high level). Its changes reach Gladys at once
+  (pigpiod notifications) and can start scenes. Inputs are only read: the integration writes neither their mode
+  nor their pull.
+- **On/off outputs**: switches (a light, a fan).
+- **PWM outputs**: dimmers from 0 to 100 % (duty cycle, at the frequency and range set in pigpiod).
+- **Pulse outputs** (gate, garage door): a "pulse" button (output active for the chosen length, then turned off
+  by the integration), an "off" button and the state of the output. Never a switch: a scene "turn everything on"
+  cannot reach them.
+- Every GPIO is also read again at the chosen interval (30 s by default).
+
+## Safety
+
+- pigpiod **has no password**: anyone who reaches its port can drive the GPIO. Keep it on your local network,
+  never exposed to the Internet, and limit it to the address of Gladys (pigpiod option `-n <address>`). The
+  pigpiod option `-x` also limits the GPIO that may be changed.
+- A GPIO you never listed is never written, not even to turn it off. An off still owed from before (a pulse cut
+  by a restart) goes out even if you removed that GPIO from the lists since.
+- **Outputs are off by default**: while "Allow the outputs" is unchecked, turning on, PWM and pulses are refused
+  and nothing is sent. The option is read again right before sending.
+- Before every "on", the integration reads the hardware revision of the Pi again on the same connection: if
+  another Raspberry Pi answers at the address, nothing is sent.
+- **Off** (switch to 0, PWM to 0, "off" button, end of a pulse) depends neither on the option, nor on the
+  identity, nor on a reading, nor even on the configuration (the address and the active-low outputs are also kept
+  in the device). It is refused only when the GPIO is no longer listed with that role, when the device is
+  unknown or when the value is invalid. It goes on its own connection, is read back, tried again within 250 ms,
+  then kept (in memory and in `/data`) and sent again (1 s, 2 s, 5 s, 10 s, 30 s, then every minute) until the
+  read back confirms it, as well as at every reading and at every start, before the configuration is even read.
+  A newer "on" of the same GPIO, once sent, replaces it.
+- A pulse writes its off in `/data` before leaving: if it could not be written, nothing is sent. A restart during
+  a pulse sends the off at the next start. A pulse is refused when the output is already active or when an off of
+  that GPIO is still waiting for its confirmation.
+- When the integration stops, every pulse under way is turned off (2 s at most).
+- Many relay boards are **active low**: list those outputs in "Active-low outputs", their off is then the high
+  level.
+
+## Preparing the Raspberry Pi
+
+1. Install pigpio and enable the pigpiod service (`pigpio` package of Raspberry Pi OS).
+2. Limit it to Gladys: for example `pigpiod -n 192.168.1.10` (the address of Gladys) in the service command.
+3. Give the Pi a fixed address (DHCP reservation): the address is its identity in Gladys.
+4. Set the pull of the inputs in `/boot/firmware/config.txt` (for example `gpio=17=ip,pu`).
+
+The **Raspberry Pi 5** is not supported by pigpio.
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+| Field                      | Role                                                                |
+| -------------------------- | ------------------------------------------------------------------- |
+| Raspberry Pi address       | IP address or name; `:port` only if pigpiod does not listen on 8888 |
+| Inputs                     | BCM numbers (2 to 27) separated by commas                           |
+| Reading interval           | 5 to 3600 s (30 by default)                                         |
+| Allow the outputs          | unchecked by default                                                |
+| On/off, pulse, PWM outputs | BCM numbers; a GPIO has one role only                               |
+| Active-low outputs         | outputs that are on at the low level                                |
+| Pulse length               | 100 to 10000 ms (500 by default)                                    |
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+Save, run a **Discovery** and add the device. The "Test the connection" button reads the Pi again (at most once
+every 5 s). After changing the GPIO lists, run a Discovery again and save the device again.
 
-## Actions
+## Limits
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
-
-## Scenes
-
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
-
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
-
-## Dashboard
-
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
-
-## Troubleshooting
-
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+- One Raspberry Pi per installation of the integration.
+- Notifications for GPIO 0 to 31 only (every one of the header); a bouncing sensor is published at most every
+  250 ms per GPIO, its last level always included.

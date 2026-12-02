@@ -1,0 +1,116 @@
+[
+  {
+    "name": "guard: option check removed",
+    "file": "src/app.js",
+    "from": "      if (!this.config?.allowOutputs) notSent(T.outputsOff);\n      const now",
+    "to": "      const now"
+  },
+  {
+    "name": "setValue: option check removed",
+    "file": "src/app.js",
+    "from": "    if (!this.config.allowOutputs) refuse(T.outputsOff);",
+    "to": ""
+  },
+  {
+    "name": "guard: off number ignored",
+    "file": "src/app.js",
+    "from": "if (this.offNumber(key) !== number) notSent(T.cancelledByOff);",
+    "to": ""
+  },
+  {
+    "name": "pulse: /data not written ignored",
+    "file": "src/app.js",
+    "from": "if (!kept) notSent(T.dataNotKept);",
+    "to": ""
+  },
+  {
+    "name": "pulse: already active ignored",
+    "file": "src/app.js",
+    "from": "if (level === activeLevel) notSent(T.alreadyActive);",
+    "to": ""
+  },
+  {
+    "name": "pulse: owed off ignored",
+    "file": "src/app.js",
+    "from": "if (this.owed.has(key)) notSent(T.offPending);",
+    "to": ""
+  },
+  {
+    "name": "on: identity ignored",
+    "file": "src/app.js",
+    "from": "if (this.identityOf(revision) !== 'ok') notSent(T.identityUnknown);",
+    "to": ""
+  },
+  {
+    "name": "off: no second write after an on in flight",
+    "file": "src/app.js",
+    "from": "        await link.ask(CMD.WRITE, entry.gpio, entry.level, { beforeSend: stillOwed });\n      }",
+    "to": "      }"
+  },
+  {
+    "name": "off: read back skipped",
+    "file": "src/app.js",
+    "from": "return level === entry.level ? 'confirmed' : 'contradicted';",
+    "to": "return 'confirmed';"
+  },
+  {
+    "name": "off: no retry timer",
+    "file": "src/app.js",
+    "from": "          if (this.owed.get(key) === entry && !entry.holdUntil) this.sendOwed(entry);",
+    "to": ""
+  },
+  {
+    "name": "on: waits no off being sent",
+    "file": "src/app.js",
+    "from": "if (owedBefore?.sending) await owedBefore.sending;",
+    "to": ""
+  },
+  {
+    "name": "on: does not replace the owed off",
+    "file": "src/app.js",
+    "from": "            if (owed && owed !== pulseEntry) {",
+    "to": "            if (false) {"
+  },
+  {
+    "name": "boot: offs in /data not sent",
+    "file": "src/app.js",
+    "from": "      if (!entry.holdUntil && !entry.sending) this.sendOwed(entry);\n    }\n    this.refreshStatus();",
+    "to": "    }\n    this.refreshStatus();"
+  },
+  {
+    "name": "stop: pulses not ended",
+    "file": "src/app.js",
+    "from": "      entry.holdUntil = 0;\n      sends.push(this.sendOwed(entry));",
+    "to": ""
+  },
+  {
+    "name": "pulse timer: off never sent",
+    "file": "src/app.js",
+    "from": "      entry.holdUntil = 0;\n      this.sendOwed(entry);\n    }, this.config.pulseMs);",
+    "to": "    }, this.config.pulseMs);"
+  },
+  {
+    "name": "publication: identity not checked",
+    "file": "src/app.js",
+    "from": "    if (!config || this.info?.state !== 'ok') return;",
+    "to": "    if (!config) return;"
+  },
+  {
+    "name": "link: echo not checked",
+    "file": "src/protocol.js",
+    "from": "  if (buffer.readUInt32LE(4) !== u32(p1) || buffer.readUInt32LE(8) !== u32(p2)) return undefined;",
+    "to": ""
+  },
+  {
+    "name": "config: duplicates allowed",
+    "file": "src/config.js",
+    "from": "  else if (twice) problem = 'gpioTwice';",
+    "to": ""
+  },
+  {
+    "name": "status: not republished at start",
+    "file": "src/app.js",
+    "from": "    this.lastStatus = undefined;\n    if (before)",
+    "to": "    if (before)"
+  }
+]
