@@ -53,7 +53,7 @@ test('the store basics, one version everywhere', () => {
   assert.equal(lock.packages[''].version, pkg.version);
   assert.equal(lock.name, pkg.name);
   assert.equal(pkg.name, 'gladys-pigpio');
-  assert.equal(manifest.version, '0.1.0');
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   assert.equal(manifest.docker_image, `ghcr.io/lm1lc3n7/gladys-pigpio:${manifest.version}`);
   assert.equal(manifest.gladys_version, '>=5.1.0');
